@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CALC-7X · Quantum Core</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cyan: #00ffff;
+      --cyan-dim: rgba(0,255,255,0.5);
+      --cyan-faint: rgba(0,255,255,0.08);
+      --blue: #0080ff;
+      --green: #00ffa0;
+      --bg: #000408;
+    }
+
+    html, body {
+      width: 100%; min-height: 100vh;
+      background: var(--bg);
+      color: var(--cyan);
+      font-family: 'Orbitron', monospace;
+      overflow-x: hidden;
+    }
+
+    /* ── Grid background ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(0,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,255,0.035) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+    }
+
+    /* ── Radial center glow ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(0,30,60,0.6) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* ── Scanline overlay ── */
+    .scanlines {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+    }
+
+    /* ── Corner brackets (full viewport) ── */
+    .vp-corner {
+      position: fixed; width: 40px; height: 40px; z-index: 10; pointer-events: none;
+    }
+    .vp-tl { top: 20px; left: 20px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+    .vp-tr { top: 20px; right: 20px; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+    .vp-bl { bottom: 20px; left: 20px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+    .vp-br { bottom: 20px; right: 20px; border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+
+    /* ── Main layout ── */
+    .page {
+      position: relative; z-index: 2;
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 60px 24px;
+      gap: 0;
+    }
+
+    /* ── Status bar (top) ── */
+    .status-bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 32px;
+      border-bottom: 1px solid rgba(0,255,255,0.1);
+      background: rgba(0,4,8,0.8);
+      backdrop-filter: blur(6px);
+      font-size: 9px; font-weight: 700; letter-spacing: 0.3em;
+      color: rgba(0,255,255,0.45);
+    }
+    .status-dot {
+      display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green); box-shadow: 0 0 6px var(--green);
+      margin-right: 8px;
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    .status-right { display: flex; gap: 24px; align-items: center; }
+    .version-tag {
+      padding: 3px 10px; border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 3px; font-size: 8px; letter-spacing: 0.2em;
+      color: rgba(0,255,255,0.4);
+    }
+
+    /* ── Hero section ── */
+    .hero { text-align: center; margin-bottom: 64px; }
+
+    .pre-title {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5em;
+      color: rgba(0,255,255,0.4);
+      margin-bottom: 20px;
+      animation: fade-in-down 0.8s 0.3s ease both;
+    }
+    .pre-title::before, .pre-title::after {
+      content: '──────';
+      margin: 0 16px;
+      opacity: 0.3;
+    }
+
+    .main-title {
+      font-size: clamp(48px, 8vw, 96px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      margin-bottom: 6px;
+      background: linear-gradient(135deg, #ffffff 0%, #00ffff 40%, #0080ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 20px rgba(0,255,255,0.3));
+      animation: fade-in-up 0.9s 0.5s ease both;
+    }
+
+    .sub-title {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: clamp(12px, 2vw, 16px);
+      color: rgba(0,255,255,0.5);
+      letter-spacing: 0.25em;
+      margin-bottom: 36px;
+      animation: fade-in-up 0.9s 0.7s ease both;
+    }
+
+    .divider {
+      width: 200px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      margin: 0 auto 36px;
+      animation: fade-in 1s 0.9s ease both;
+    }
+
+    .tagline {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: clamp(12px, 1.5vw, 15px);
+      color: rgba(200,230,255,0.55);
+      max-width: 560px;
+      line-height: 1.8;
+      letter-spacing: 0.05em;
+      animation: fade-in 1s 1.1s ease both;
+    }
+
+    /* ── Feature cards ── */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      width: 100%; max-width: 860px;
+      margin-bottom: 56px;
+      animation: fade-in-up 1s 1.3s ease both;
+    }
+
+    .card {
+      background: rgba(0,15,25,0.7);
+      border: 1px solid rgba(0,255,255,0.12);
+      border-radius: 10px;
+      padding: 24px 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, transform 0.3s;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(0,255,255,0.4), transparent);
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .card:hover { border-color: rgba(0,255,255,0.35); transform: translateY(-3px); }
+    .card:hover::before { opacity: 1; }
+
+    .card-icon {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 24px; color: var(--cyan);
+      text-shadow: 0 0 10px rgba(0,255,255,0.6);
+      margin-bottom: 14px;
+      display: block;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.2em;
+      color: rgba(0,255,255,0.9);
+      margin-bottom: 8px;
+    }
+    .card-desc {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px; color: rgba(150,200,220,0.55);
+      line-height: 1.7; letter-spacing: 0.04em;
+    }
+
+    /* ── CTA button ── */
+    .cta-wrap {
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      animation: fade-in-up 1s 1.5s ease both;
+    }
+
+    .cta-btn {
+      position: relative;
+      display: inline-flex; align-items: center; gap: 14px;
+      font-family: 'Orbitron', monospace;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.2em;
+      color: #000408;
+      background: linear-gradient(135deg, #00ffff, #0088ff);
+      border: none; border-radius: 8px;
+      padding: 18px 48px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+      box-shadow: 0 0 20px rgba(0,255,255,0.25), 0 0 40px rgba(0,200,255,0.12);
+      overflow: hidden;
+    }
+    .cta-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+      border-radius: inherit;
+    }
+    .cta-btn:hover {
+      transform: scale(1.04) translateY(-2px);
+      box-shadow: 0 0 30px rgba(0,255,255,0.4), 0 0 60px rgba(0,200,255,0.2);
+      filter: brightness(1.1);
+    }
+    .cta-btn:active { transform: scale(0.98); }
+    .cta-arrow {
+      font-size: 18px;
+      transition: transform 0.2s;
+    }
+    .cta-btn:hover .cta-arrow { transform: translateX(4px); }
+
+    .cta-note {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px; letter-spacing: 0.2em;
+      color: rgba(0,255,255,0.3);
+    }
+
+    /* ── Stats row ── */
+    .stats {
+      display: flex; gap: 40px; flex-wrap: wrap; justify-content: center;
+      margin-top: 56px;
+      animation: fade-in 1s 1.7s ease both;
+    }
+    .stat { text-align: center; }
+    .stat-num {
+      font-size: 28px; font-weight: 900; letter-spacing: 0.06em;
+      color: var(--cyan);
+      text-shadow: 0 0 12px rgba(0,255,255,0.5);
+      display: block;
+    }
+    .stat-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px; letter-spacing: 0.25em;
+      color: rgba(0,255,255,0.35);
+      display: block; margin-top: 4px;
+    }
+    .stat-divider { width: 1px; background: rgba(0,255,255,0.12); }
+
+    /* ── Footer ── */
+    .footer {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 32px;
+      border-top: 1px solid rgba(0,255,255,0.1);
+      background: rgba(0,4,8,0.8);
+      backdrop-filter: blur(6px);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px; letter-spacing: 0.2em;
+      color: rgba(0,255,255,0.25);
+    }
+    .footer-dots { display: flex; gap: 6px; align-items: center; }
+    .footer-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+    }
+
+    /* ── Floating particles ── */
+    .particle {
+      position: fixed; pointer-events: none; z-index: 1;
+      width: 2px; height: 2px; border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 4px var(--cyan);
+      animation: float-up linear infinite;
+      opacity: 0;
+    }
+    @keyframes float-up {
+      0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+      10% { opacity: 0.6; }
+      90% { opacity: 0.3; }
+      100% { transform: translateY(-100px) translateX(20px); opacity: 0; }
+    }
+
+    /* ── Animations ── */
+    @keyframes fade-in-down {
+      from { opacity: 0; transform: translateY(-16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fade-in-up {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    /* ── Glitch effect on title hover ── */
+    .main-title:hover {
+      animation: glitch 0.4s ease;
+    }
+    @keyframes glitch {
+      0%,100% { filter: drop-shadow(0 0 20px rgba(0,255,255,0.3)); }
+      20% { filter: drop-shadow(-3px 0 rgba(255,0,80,0.7)) drop-shadow(3px 0 rgba(0,255,255,0.7)); }
+      40% { filter: drop-shadow(3px 0 rgba(255,0,80,0.5)) drop-shadow(-3px 0 rgba(0,255,255,0.5)); }
+      60% { filter: drop-shadow(-2px 0 rgba(0,200,255,0.8)); }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,255,255,0.2); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+  <!-- Scanlines -->
+  <div class="scanlines"></div>
+
+  <!-- Viewport corner brackets -->
+  <div class="vp-corner vp-tl"></div>
+  <div class="vp-corner vp-tr"></div>
+  <div class="vp-corner vp-bl"></div>
+  <div class="vp-corner vp-br"></div>
+
+  <!-- Status bar -->
+  <header class="status-bar">
+    <div><span class="status-dot"></span>SYSTEM ONLINE · ALL MODULES OPERATIONAL</div>
+    <div class="status-right">
+      <span id="live-time" style="font-family:'Share Tech Mono',monospace"></span>
+      <span class="version-tag">v7.0.1</span>
+    </div>
+  </header>
+
+  <!-- Main content -->
+  <main class="page">
+    <section class="hero">
+      <p class="pre-title">ADVANCED COMPUTATION SYSTEM</p>
+
+      <h1 class="main-title">CALC-7X</h1>
+      <p class="sub-title">QUANTUM CORE EDITION · BUILD 7.0.1</p>
+
+      <div class="divider"></div>
+
+      <p class="tagline">
+        Next-generation computational interface engineered for precision,<br>
+        speed, and elegance. Where mathematics meets the future.
+      </p>
+    </section>
+
+    <!-- Feature cards -->
+    <div class="features">
+      <div class="card">
+        <span class="card-icon">⟨ƒ⟩</span>
+        <div class="card-title">SCIENTIFIC ENGINE</div>
+        <p class="card-desc">Full trigonometric suite, logarithms, factorial, root extraction, and constants π & e.</p>
+      </div>
+      <div class="card">
+        <span class="card-icon">◈</span>
+        <div class="card-title">MEMORY CORE</div>
+        <p class="card-desc">Five-register memory bank — store, recall, and accumulate values across operations.</p>
+      </div>
+      <div class="card">
+        <span class="card-icon">⌘</span>
+        <div class="card-title">OPERATION LOG</div>
+        <p class="card-desc">Persistent calculation history with instant recall — tap any result to continue the chain.</p>
+      </div>
+      <div class="card">
+        <span class="card-icon">⌨</span>
+        <div class="card-title">KEYBOARD INPUT</div>
+        <p class="card-desc">Full hardware keyboard support. Every operator, digit, and function fully mapped.</p>
+      </div>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-wrap">
+      <a href="calculator.html" class="cta-btn">
+        LAUNCH CALCULATOR
+        <span class="cta-arrow">→</span>
+      </a>
+      <span class="cta-note">◆ QUANTUM CORE INITIALIZED · READY FOR INPUT</span>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-num">12+</span>
+        <span class="stat-label">SCI FUNCTIONS</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat">
+        <span class="stat-num">5</span>
+        <span class="stat-label">MEMORY SLOTS</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat">
+        <span class="stat-num">2</span>
+        <span class="stat-label">CALC MODES</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat">
+        <span class="stat-num">∞</span>
+        <span class="stat-label">PRECISION</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span>CALC-7X · QUANTUM CORE EDITION</span>
+    <div class="footer-dots">
+      <div class="footer-dot" style="background:#00ffff;box-shadow:0 0 4px #00ffff"></div>
+      <div class="footer-dot" style="background:rgba(0,255,255,0.3)"></div>
+      <div class="footer-dot" style="background:rgba(0,255,255,0.15)"></div>
+    </div>
+    <span>© 2025 · ALL SYSTEMS NOMINAL</span>
+  </footer>
+
+  <script>
+    // Live clock
+    function updateClock() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('live-time').textContent =
+        `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Floating particles
+    function spawnParticle() {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.left = Math.random() * 100 + 'vw';
+      p.style.animationDuration = (6 + Math.random() * 8) + 's';
+      p.style.animationDelay = (Math.random() * 4) + 's';
+      p.style.opacity = '0';
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 14000);
+    }
+    for (let i = 0; i < 18; i++) setTimeout(spawnParticle, i * 400);
+    setInterval(spawnParticle, 1200);
+  </script>
+</body>
+</html>
